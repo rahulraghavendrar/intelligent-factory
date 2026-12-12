@@ -1,23 +1,33 @@
 import json
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.metrics.pairwise import cosine_similarity
+from langchain_core.documents import Document
+from langchain_text_splitters import RecursiveCharacterTextSplitter
+from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_qdrant import QdrantVectorStore
+from qdrant_client import models
 from tools import ask_llm, load_corpus
 
-docs = [d for d in load_corpus() if not d["id"].startswith("FIELD-NOTE")]
-vectorizer = TfidfVectorizer(stop_words="english")
-doc_vectors = vectorizer.fit_transform([d["text"] for d in docs])
+documents = [
+    Document(page_content=d["text"], metadata={"id": d["id"], "family": d["family"] or "General"})
+    for d in load_corpus() if not d["id"].startswith("FIELD-NOTE")
+]
+
+splitter = RecursiveCharacterTextSplitter(chunk_size=300, chunk_overlap=50)
+chunks = splitter.split_documents(documents)
+
+embeddings = HuggingFaceEmbeddings(model_name="sentence-transformers/all-MiniLM-L6-v2")
+store = QdrantVectorStore.from_documents(chunks, embeddings, location=":memory:", collection_name="manuals")
+print("Documents:", len(documents), "| Chunks in Qdrant:", len(chunks))
 
 severity_cards = json.load(open("outputs/severity_cards.json"))
 rules_cards = []
 for card in severity_cards:
-    allowed = [i for i, d in enumerate(docs) if d["family"] in (card["machine_type"], None)]
-    query = (f"{card['machine_type']} {' '.join(card['symptoms'])} {' '.join(card['likely_parts'])} "
-             "inspection safety authorization sensor drift")
-    scores = cosine_similarity(vectorizer.transform([query]), doc_vectors[allowed])[0]
-    top = sorted(zip(scores, allowed), reverse=True)[:5]
-    retrieved = [docs[i] for _, i in top]
+    family_filter = models.Filter(must=[models.FieldCondition(
+        key="metadata.family", match=models.MatchAny(any=[card["machine_type"], "General"]))])
+    query = (f"{card['machine_type']} {', '.join(card['symptoms'])} {', '.join(card['likely_parts'])} "
+             "what to check, safety steps, approval rules, sensor drift")
+    results = store.similarity_search_with_score(query, k=5, filter=family_filter)
 
-    context = "\n\n".join(f"[{d['id']}]\n{d['text']}" for d in retrieved)
+    context = "\n\n".join(f"[{doc.metadata['id']}]\n{doc.page_content}" for doc, score in results)
     prompt = f"""You are a plant maintenance and safety planner.
 Machine {card['machine_id']} ({card['machine_type']}), severity {card['severity']}.
 Symptoms: {', '.join(card['symptoms'])}. Likely parts: {card['likely_parts']}.
@@ -32,7 +42,7 @@ Documents:
     rules_cards.append({
         "machine_id": card["machine_id"],
         "severity": card["severity"],
-        "retrieved": [{"id": d["id"], "score": round(s, 2)} for (s, _), d in zip(top, retrieved)],
+        "retrieved": [{"id": doc.metadata["id"], "score": round(score, 2)} for doc, score in results],
         "rules": ask_llm(prompt),
     })
     print(card["machine_id"], card["severity"], [r["id"] for r in rules_cards[-1]["retrieved"]])

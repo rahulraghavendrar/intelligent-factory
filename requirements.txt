@@ -3,3 +3,8 @@ scikit-learn
 lightgbm
 statsmodels
 google-genai
+langchain-text-splitters
+langchain-huggingface
+langchain-qdrant
+qdrant-client
+sentence-transformers
