@@ -16,10 +16,10 @@ The first run of level 3 downloads the embedding model from HuggingFace (about 9
 | File | What it does | Output |
 |---|---|---|
 | `level1_identify.py` | Rules (data quality) → features → labels (CSV 1 + CSV 2) → Isolation Forest → LightGBM → ARIMA → GREEN / AMBER / RED | `outputs/alert_cards.json` |
-| `level2_severity.py` | RAG over CSV 2 history + field notes → severity level, likely parts, cost at stake, LLM explanation | `outputs/severity_cards.json` |
-| `rag/ingest.py` | Loads the corpus → RecursiveCharacterTextSplitter → HuggingFace embeddings (all-MiniLM-L6-v2) → Qdrant collection `factory_corpus` | Qdrant |
-| `level3_rules.py` | Searches Qdrant, filtered to the machine's family + general rules → checks, safety steps, constraints with citations | `outputs/rules_cards.json` |
-| `tools.py` | `ask_llm()` (Gemini) and `load_corpus()` (splits the corpus into documents) | – |
+| `rag/ingest.py` | Loads the corpus (manuals, field notes, rules) + every CSV 2 maintenance record → RecursiveCharacterTextSplitter → HuggingFace embeddings (all-MiniLM-L6-v2) → Qdrant collection `factory_corpus` | Qdrant |
+| `level2_severity.py` | RAG: retrieves the machine's own records + field notes and past failures of the same machine type from Qdrant → calculates severity, likely parts, cost at stake → LLM explains with record IDs | `outputs/severity_cards.json` |
+| `level3_rules.py` | RAG: retrieves the manuals of the machine's family + general rules from Qdrant → checks, safety steps, constraints with citations | `outputs/rules_cards.json` |
+| `tools.py` | `ask_llm()` – sends a prompt to Gemini | – |
 
 ## Results (test months 25 Aug – 8 Oct)
 

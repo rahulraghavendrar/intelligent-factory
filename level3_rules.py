@@ -39,17 +39,11 @@ rules_cards = []
 
 for card in severity_cards:
 
-    # 4. Only search manuals of this machine's family + general rules, never field notes
-    search_filter = models.Filter(
-        must=[models.FieldCondition(
-            key="metadata.family",
-            match=models.MatchAny(any=[card["machine_type"], "General"])
-        )],
-        must_not=[models.FieldCondition(
-            key="metadata.category",
-            match=models.MatchValue(value="Field observation")
-        )]
-    )
+    # 4. Only search manuals of this machine's family + general rules
+    search_filter = models.Filter(must=[
+        models.FieldCondition(key="metadata.source", match=models.MatchValue(value="manual")),
+        models.FieldCondition(key="metadata.family", match=models.MatchAny(any=[card["machine_type"], "General"]))
+    ])
 
     # 5. Build the question and retrieve the 5 closest chunks
     query = (
