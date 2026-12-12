@@ -69,4 +69,5 @@ vectorstore = QdrantVectorStore.from_documents(
     collection_name=COLLECTION_NAME,
     force_recreate=True
 )
+vectorstore.client.close()
 print("Ingestion completed successfully!")

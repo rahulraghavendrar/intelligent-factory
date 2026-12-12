@@ -73,4 +73,5 @@ for _, alert in alerts.iterrows():
 os.makedirs("outputs", exist_ok=True)
 with open("outputs/rag_answers.json", "w") as file:
     json.dump(answers, file, indent=2)
+vectorstore.client.close()
 print("RAG answers saved!")
