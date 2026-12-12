@@ -1,35 +1,31 @@
-# Intelligent Factory – Level 1: Identification
-
-Finds which of the 80 machines is in trouble and how soon. Plain Python, no agents, no LLM.
+# Intelligent Factory – predictive maintenance
 
 ## Run
 
 ```
 pip install -r requirements.txt
-run_all.bat          (Windows)
-sh run_all.sh        (Mac / Linux)
+set GEMINI_API_KEY=your_key        (Windows, optional – without it levels 2-3 still retrieve evidence, only the written explanation is skipped)
+run_all.bat                        (Mac / Linux: sh run_all.sh)
 ```
-Always run from this folder. Takes about 15 seconds.
 
-## Files (read in this order)
+## Files
 
-| File | Model | What it does | Output |
-|---|---|---|---|
-| `src/step1_data_quality.py` | Rules | missing values, duplicates, conflicting readings, gaps, impossible values, stuck sensor, overload, missing technician → trust score | `outputs/step1_clean.csv` |
-| `src/step2_features.py` | – | connects CSV 1 + CSV 2: z-scores vs each machine's normal, 1-day / 3-day averages, slope, days since maintenance, label `fail_72h` | `outputs/step2_features.csv` |
-| `src/step3_anomaly.py` | Isolation Forest | current–load mismatch, high vibration at low load, unknown anomaly (incl. CNC) | `outputs/step3_anomaly.csv` |
-| `src/step4_failure_risk.py` | LightGBM | chance of failure within 72 h + honest test | `outputs/step4_risk.csv` |
-| `src/step5_trend.py` | ARIMA | function: hours until vibration crosses the danger level (used by step 6) | – |
-| `src/step6_identify.py` | all | checks every machine at one moment → GREEN / AMBER / RED | `outputs/alert_cards.json` |
+| File | What it does | Output |
+|---|---|---|
+| `level1_identify.py` | Rules (data quality) → features → labels (CSV 1 + CSV 2) → Isolation Forest → LightGBM → ARIMA → GREEN / AMBER / RED | `outputs/alert_cards.json` |
+| `level2_severity.py` | RAG over CSV 2 history + field notes → severity level, likely parts, cost at stake, LLM explanation | `outputs/severity_cards.json` |
+| `level3_rules.py` | RAG over the manuals (TF-IDF search, filtered by machine family) → checks, safety steps, constraints with citations | `outputs/rules_cards.json` |
+| `tools.py` | `ask_llm()` (Gemini) and `load_corpus()` (splits the corpus into documents) | – |
 
 ## Results (test months 25 Aug – 8 Oct)
 
-- Failures caught 35 / 35 · false alarms 5 / 13,428 · PR-AUC 0.98 · simple vibration rule also 35 / 35
+- Failures caught 35 / 35 · false alarms 4 / 13,428
 - Check at 8 Sep 12:00 → M-079, M-030 (RED), M-073, M-067 (AMBER): all 4 failed within 4.3 days
 
 ## Design decisions
 
-1. No agents in Level 1 – same calculation every 6 hours, nothing to decide.
-2. Missing values are flagged, never filled as "normal".
-3. No leakage – component, cost, severity, downtime, status are never model inputs.
-4. `days_since_maintenance` is the top clue – may be a pattern of the synthetic data; check in review.
+1. Level 1 has no LLM – same calculation every 6 hours.
+2. Numbers (severity, cost, likely parts) are calculated in Python; the LLM only explains and cites.
+3. Missing values are flagged, never treated as normal.
+4. No leakage – component, cost, severity, downtime, status are never model inputs.
+5. Manuals are filtered by machine family before search – the 5 family guides have identical text.
