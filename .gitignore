@@ -1,0 +1,6 @@
+outputs/
+models/
+_to_delete/
+__pycache__/
+*.pyc
+.venv/
