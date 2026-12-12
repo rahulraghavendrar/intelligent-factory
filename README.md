@@ -4,9 +4,11 @@
 
 ```
 pip install -r requirements.txt
-set GEMINI_API_KEY=your_key        (Windows, optional – without it levels 2-3 still retrieve evidence, only the written explanation is skipped)
-run_all.bat                        (Mac / Linux: sh run_all.sh)
+docker run -d -p 6333:6333 qdrant/qdrant      (starts the Qdrant vector database)
+copy .env.example .env                         (then paste your Gemini key into .env – optional)
+run_all.bat                                    (Mac / Linux: sh run_all.sh)
 ```
+Without a Gemini key, levels 2–3 still retrieve and calculate everything; only the written explanation is skipped.
 The first run of level 3 downloads the embedding model from HuggingFace (about 90 MB, needs internet).
 
 ## Files
@@ -15,7 +17,8 @@ The first run of level 3 downloads the embedding model from HuggingFace (about 9
 |---|---|---|
 | `level1_identify.py` | Rules (data quality) → features → labels (CSV 1 + CSV 2) → Isolation Forest → LightGBM → ARIMA → GREEN / AMBER / RED | `outputs/alert_cards.json` |
 | `level2_severity.py` | RAG over CSV 2 history + field notes → severity level, likely parts, cost at stake, LLM explanation | `outputs/severity_cards.json` |
-| `level3_rules.py` | LangChain RAG over the manuals: RecursiveCharacterTextSplitter → HuggingFace embeddings (all-MiniLM-L6-v2) → Qdrant (in memory), filtered by machine family → checks, safety steps, constraints with citations | `outputs/rules_cards.json` |
+| `rag/ingest.py` | Loads the corpus → RecursiveCharacterTextSplitter → HuggingFace embeddings (all-MiniLM-L6-v2) → Qdrant collection `factory_corpus` | Qdrant |
+| `level3_rules.py` | Searches Qdrant, filtered to the machine's family + general rules → checks, safety steps, constraints with citations | `outputs/rules_cards.json` |
 | `tools.py` | `ask_llm()` (Gemini) and `load_corpus()` (splits the corpus into documents) | – |
 
 ## Results (test months 25 Aug – 8 Oct)

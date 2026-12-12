@@ -8,3 +8,4 @@ langchain-huggingface
 langchain-qdrant
 qdrant-client
 sentence-transformers
+python-dotenv
