@@ -5,10 +5,9 @@
 ```
 pip install -r requirements.txt
 docker run -d -p 6333:6333 qdrant/qdrant     (starts Qdrant)
-copy .env.example .env                        (paste your Gemini key – optional)
+copy .env.example .env                        (paste your Gemini key)
 run_all.bat                                   (Mac / Linux: sh run_all.sh)
 ```
-Without a Gemini key everything still runs; only the written explanations are skipped.
 The first run downloads the embedding model from HuggingFace (about 90 MB).
 
 ## Files (run in this order)
@@ -16,9 +15,8 @@ The first run downloads the embedding model from HuggingFace (about 90 MB).
 | File | What it does | Output |
 |---|---|---|
 | `level1_identify.py` | Data quality rules → features → labels (CSV 1 + CSV 2) → Isolation Forest → LightGBM → ARIMA → GREEN / AMBER / RED | `outputs/alert_cards.json` |
-| `ingest.py` | CSV 2 records + corpus → Documents → RecursiveCharacterTextSplitter → HuggingFace embeddings → Qdrant | Qdrant collection `factory` |
-| `severity.py` | Retrieves the machine's records and past failures of its type from Qdrant → severity, likely parts, cost → LLM explanation | `outputs/severity_cards.json` |
-| `rules.py` | Retrieves the manuals for the machine type + general rules from Qdrant → LLM writes checks, safety steps, not allowed | `outputs/rules_cards.json` |
+| `ingest.py` | CSV 2 records (before "now") + manuals → Documents → RecursiveCharacterTextSplitter → HuggingFace embeddings → Qdrant | Qdrant collection `factory` |
+| `rag.py` | For each alert: severity (simple rule) → search Qdrant for the machine's records + its manuals → Gemini explains history, likely part, checks and safety steps | `outputs/rag_answers.json` |
 
 ## Results (test months 25 Aug – 8 Oct)
 
