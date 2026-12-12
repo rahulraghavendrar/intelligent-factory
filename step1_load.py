@@ -1,0 +1,17 @@
+import pandas as pd
+from pathlib import Path
+sensor_path = list(Path("data").glob("*sensor*.csv"))
+maintenance_path = list(Path("data").glob("*maintenance*.csv"))
+sensor_df = pd.read_csv(sensor_path[0])
+maintenance_df = pd.read_csv(maintenance_path[0])
+print("Both datasets loaded successfully!")
+print("Sensor Dataset Shape:", sensor_df.shape)
+print("Maintenance Dataset Shape:", maintenance_df.shape)
+print("Sensor Dataset Columns:")
+print(sensor_df.columns.tolist())
+print("Maintenance Dataset Columns:")
+print(maintenance_df.columns.tolist())
+print("Sensor Dataset:")
+print(sensor_df.head())
+print("Maintenance Dataset:")
+print(maintenance_df.head())

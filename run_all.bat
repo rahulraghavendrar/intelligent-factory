@@ -1,4 +1,7 @@
-python data_prep.py
-python level1_identify.py
+python step1_load.py
+python step2_clean.py
+python step3_missing.py
+python step4_integrate.py
+python step5_eda.py
 python ingest.py
 python rag.py

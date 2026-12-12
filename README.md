@@ -4,30 +4,25 @@
 
 ```
 pip install -r requirements.txt
-docker run -d -p 6333:6333 qdrant/qdrant     (starts Qdrant)
-copy .env.example .env                        (paste your Gemini key)
-run_all.bat                                   (Mac / Linux: sh run_all.sh)
+copy .env.example .env      (paste your Gemini key from aistudio.google.com)
+run_all.bat                 (Mac / Linux: sh run_all.sh)
 ```
-The first run downloads the embedding model from HuggingFace (about 90 MB).
+No Docker needed – Qdrant stores its data in the local `qdrant_db` folder.
+The first run of `ingest.py` downloads the embedding model `all-MiniLM-L6-v2` (about 90 MB).
+Without a Gemini key everything still runs; only the written answers are skipped.
 
 ## Files (run in this order)
 
 | File | What it does | Output |
 |---|---|---|
-| `data_prep.py` | Team notebook as a script: load → clean → fill missing → join CSV 1 + CSV 2 (24 h label) → EDA charts | `data/processed/*.csv`, `outputs/eda/*.png` |
-| `level1_identify.py` | Data quality rules → features → labels (CSV 1 + CSV 2) → Isolation Forest → LightGBM → ARIMA → GREEN / AMBER / RED | `outputs/alert_cards.json` |
-| `ingest.py` | CSV 2 records (before "now") + manuals → Documents → RecursiveCharacterTextSplitter → HuggingFace embeddings → Qdrant | Qdrant collection `factory` |
-| `rag.py` | For each alert: severity (simple rule) → search Qdrant for the machine's records + its manuals → Gemini explains history, likely part, checks and safety steps | `outputs/rag_answers.json` |
+| `step1_load.py` | Finds and loads both CSVs, prints shapes, columns, first rows | – |
+| `step2_clean.py` | Converts dates, removes duplicates, reports missing values | `data/processed/clean_*.csv` |
+| `step3_missing.py` | Fills missing temperature / vibration with each machine's median, missing technician with "Unknown" | `data/processed/clean_*.csv` |
+| `step4_integrate.py` | Connects CSV 1 + CSV 2 with merge_asof → hours to next failure, label `failure_within_24h` | `data/processed/integrated_sensor_failure_data.csv` |
+| `step5_eda.py` | Statistics and 4 charts | `outputs/plots/*.png` |
+| `ingest.py` | Maintenance records (before "now") + manuals → RecursiveCharacterTextSplitter → HuggingFace embeddings → Qdrant | `qdrant_db/` |
+| `rag.py` | Finds machines whose vibration is more than 2 spreads above normal at "now" → searches Qdrant for their records + manuals → Gemini explains | `outputs/rag_answers.json` |
 
-## Results (test months 25 Aug – 8 Oct)
+## Result at 8 Sep 12:00
 
-- Failures caught 35 / 35 · false alarms 4 / 13,428
-- Check at 8 Sep 12:00 → M-079, M-030 (RED), M-073, M-067 (AMBER): all 4 failed within 4.3 days
-
-## Design decisions
-
-1. Level 1 has no LLM – same calculation every 6 hours.
-2. Numbers (severity, cost, likely parts) are calculated in Python; the LLM only explains and cites.
-3. Missing values are flagged, never treated as normal.
-4. No leakage – component, cost, severity, downtime, status are never model inputs.
-5. Manuals are filtered by machine family before search – the 5 family guides have identical text.
+M-079 (HIGH), M-030, M-073, M-067 (MEDIUM) are flagged – all four really failed within 4.3 days.

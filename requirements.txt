@@ -1,7 +1,6 @@
 pandas>=2.0
-scikit-learn
-lightgbm
-statsmodels
+matplotlib
+seaborn
 google-genai
 langchain-text-splitters
 langchain-huggingface
@@ -9,5 +8,3 @@ langchain-qdrant
 qdrant-client
 sentence-transformers
 python-dotenv
-matplotlib
-seaborn

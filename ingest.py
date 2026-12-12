@@ -6,10 +6,9 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_qdrant import QdrantVectorStore
 load_dotenv()
-QDRANT_URL = os.getenv("QDRANT_URL", "http://localhost:6333")
 COLLECTION_NAME = os.getenv("COLLECTION_NAME", "factory")
-NOW = "2026-09-08T12:00"
-events = pd.read_csv("data/02_maintenance_and_incidents.csv")
+NOW = pd.Timestamp("2026-09-08 12:00")
+events = pd.read_csv("data/processed/clean_maintenance_data.csv", parse_dates=["event_timestamp"])
 with open("data/03_engineering_knowledge_corpus.txt", "r", encoding="utf-8") as file:
     corpus = file.read()
 documents = []
@@ -66,7 +65,7 @@ embeddings = HuggingFaceEmbeddings(
 vectorstore = QdrantVectorStore.from_documents(
     documents=chunks,
     embedding=embeddings,
-    url=QDRANT_URL,
+    path="qdrant_db",
     collection_name=COLLECTION_NAME,
     force_recreate=True
 )
