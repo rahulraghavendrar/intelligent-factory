@@ -9,15 +9,14 @@ from qdrant_client import models
 load_dotenv()
 COLLECTION_NAME = os.getenv("COLLECTION_NAME", "factory")
 NOW = pd.Timestamp("2026-09-08 12:00")
-df = pd.read_csv("data/processed/integrated_sensor_failure_data.csv", parse_dates=["timestamp"])
-df = df[df["timestamp"] <= NOW]
-df["normal"] = df.groupby("machine_id")["vibration_mm_s"].transform("median")
-df["spread"] = df.groupby("machine_id")["vibration_mm_s"].transform("std")
-df["vibration_score"] = (df["vibration_mm_s"] - df["normal"]) / df["spread"]
-last_day = df[df["timestamp"] > NOW - pd.Timedelta(days=1)]
-latest = last_day.groupby(["machine_id", "machine_type"], as_index=False)["vibration_score"].mean()
-alerts = latest[latest["vibration_score"] > 2].sort_values("vibration_score", ascending=False)
-print("Machines with vibration above normal:", len(alerts))
+df = pd.read_csv("data/processed/anomaly_data.csv", parse_dates=["timestamp"])
+last_day = df[(df["timestamp"] <= NOW) & (df["timestamp"] > NOW - pd.Timedelta(days=1))]
+alerts = last_day.groupby(["machine_id", "machine_type"], as_index=False).agg(
+    anomaly_count=("anomaly", "sum"),
+    anomaly_score=("anomaly_score", "min")
+)
+alerts = alerts[alerts["anomaly_count"] > 0].sort_values("anomaly_score")
+print("Machines flagged by Isolation Forest:", len(alerts))
 embeddings = HuggingFaceEmbeddings(
     model_name="sentence-transformers/all-MiniLM-L6-v2"
 )
@@ -28,7 +27,7 @@ vectorstore = QdrantVectorStore.from_existing_collection(
 )
 answers = []
 for _, alert in alerts.iterrows():
-    if alert["vibration_score"] > 4:
+    if alert["anomaly_count"] >= 3:
         severity = "HIGH"
     else:
         severity = "MEDIUM"
@@ -45,7 +44,7 @@ for _, alert in alerts.iterrows():
     for doc in history + manuals:
         context = context + doc.page_content + "\n"
     prompt = f"""
-    Machine {alert['machine_id']} ({alert['machine_type']}) has vibration {alert['vibration_score']:.1f} spreads above its normal.
+    Machine {alert['machine_id']} ({alert['machine_type']}) had {alert['anomaly_count']} of its last 4 sensor readings flagged as anomalies by Isolation Forest.
     Severity: {severity}.
     Using ONLY the records and manuals below, answer:
     1. Does the maintenance history support the alarm?
@@ -62,7 +61,8 @@ for _, alert in alerts.iterrows():
     answers.append({
         "machine_id": alert["machine_id"],
         "machine_type": alert["machine_type"],
-        "vibration_score": round(alert["vibration_score"], 1),
+        "anomaly_count": int(alert["anomaly_count"]),
+        "anomaly_score": round(alert["anomaly_score"], 3),
         "severity": severity,
         "records_found": [doc.metadata["record_id"] for doc in history],
         "manuals_found": [doc.metadata["record_id"] for doc in manuals],
