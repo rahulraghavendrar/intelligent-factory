@@ -9,3 +9,5 @@ langchain-qdrant
 qdrant-client
 sentence-transformers
 python-dotenv
+matplotlib
+seaborn

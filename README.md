@@ -14,6 +14,7 @@ The first run downloads the embedding model from HuggingFace (about 90 MB).
 
 | File | What it does | Output |
 |---|---|---|
+| `data_prep.py` | Team notebook as a script: load → clean → fill missing → join CSV 1 + CSV 2 (24 h label) → EDA charts | `data/processed/*.csv`, `outputs/eda/*.png` |
 | `level1_identify.py` | Data quality rules → features → labels (CSV 1 + CSV 2) → Isolation Forest → LightGBM → ARIMA → GREEN / AMBER / RED | `outputs/alert_cards.json` |
 | `ingest.py` | CSV 2 records (before "now") + manuals → Documents → RecursiveCharacterTextSplitter → HuggingFace embeddings → Qdrant | Qdrant collection `factory` |
 | `rag.py` | For each alert: severity (simple rule) → search Qdrant for the machine's records + its manuals → Gemini explains history, likely part, checks and safety steps | `outputs/rag_answers.json` |
